@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from starlette.middleware.sessions import SessionMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -35,6 +36,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(SessionMiddleware, secret_key=settings.SECRET_KEY.get_secret_value(),
+                   session_cookie="__Host-fradec-oauth", https_only=True, same_site="lax", max_age=600)
+
+
+@app.middleware("http")
+async def browser_security(request: Request, call_next):
+    path = request.url.path
+    if request.method not in ("GET", "HEAD", "OPTIONS") and (
+        path.startswith("/api/auth/") or request.cookies.get("__Host-fradec")
+    ):
+        if (request.headers.get("origin") != settings.APP_ORIGIN
+                or request.headers.get("x-fradec-request") != "1"):
+            return JSONResponse({"detail": "Invalid request origin. Open FraDec at its configured address."}, 403)
+    response = await call_next(request)
+    if path.startswith(("/api/auth/", "/api/dashboard/")):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(analyze.router, prefix="/api/analyze", tags=["Analysis"])

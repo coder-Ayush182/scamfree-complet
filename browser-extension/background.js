@@ -1,4 +1,6 @@
 // Manifest V3 service worker for URL checks and tab badges.
+importScripts('links.js')
+
 const API_BASE = 'http://127.0.0.1:8000/api'
 const CACHE_TTL_MS = 10 * 60 * 1000
 const urlCache = new Map()
@@ -12,12 +14,14 @@ const badges = {
 }
 
 function getResult(url, tabId) {
+  const target = FraDecLinks.scanTarget(url)
+  if (!target) return Promise.resolve(null)
   const pending = pendingByTab.get(tabId)
   if (pending?.url === url) return pending.promise
 
   const check = { url }
   pendingByTab.set(tabId, check)
-  check.promise = scanURL(url).then(async result => {
+  check.promise = scanURL(target).then(async result => {
     if (pendingByTab.get(tabId) !== check) return null
     const tab = await chrome.tabs.get(tabId)
     if (tab.url !== url || pendingByTab.get(tabId) !== check) return null

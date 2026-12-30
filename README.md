@@ -115,7 +115,7 @@ npm run dev
 ```
 
 This starts FastAPI on `http://localhost:8000` and Vite on
-`http://localhost:5173` in the same terminal. PostgreSQL must already be running.
+`http://localhost:5173` in the same terminal. Start PostgreSQL first if configured. SQLite requires no separate server.
 The backend uses `backend/.venv` when it exists; otherwise it falls back to the
 system Python. Set `PYTHON` to override the Python executable.
 
@@ -144,12 +144,16 @@ npm run dev
 
 ---
 
+## Authentication
+
+Follow [FraDec account setup](AUTH.md) before startup for session keys, email, Google OAuth, callbacks and tests. Use the configured origin exactly.
+
 ## Quick Start (Docker)
 
 New installations use the `fradec` database. To reuse an existing PostgreSQL volume, set `POSTGRES_DB` to its current database name in the project root `.env` file before starting Compose. For local FastAPI installations, keep `DATABASE_URL` pointed at your existing database in `backend/.env`.
 
 ```bash
-# Run from the project root
+# Set POSTGRES_PASSWORD in the ignored root .env and SECRET_KEY in backend/.env first
 docker compose up --build
 
 # Train models inside the container (first run)
@@ -286,12 +290,12 @@ fradec/
 │   └── app/
 │       ├── api/routes/
 │       │   ├── analyze.py           # All 6 analysis endpoints
-│       │   ├── auth.py              # JWT auth
+│       │   ├── auth.py              # Session and Google auth
 │       │   └── dashboard.py        # Stats + trend + recent
 │       ├── core/
 │       │   ├── config.py            # Settings (pydantic-settings)
 │       │   ├── database.py          # SQLAlchemy setup
-│       │   └── security.py         # JWT + bcrypt
+│       │   └── security.py         # Secure cookies and bcrypt
 │       ├── models/
 │       │   ├── user.py              # User ORM model
 │       │   └── scan.py              # Scan ORM model

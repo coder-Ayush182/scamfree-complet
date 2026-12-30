@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from app.core.security import get_current_user
 from pydantic import BaseModel
 from typing import Literal
 import ollama
@@ -146,7 +147,7 @@ async def chat_with_ollama(message: str) -> str:
     return response["message"]["content"] or ""
 
 
-@router.post("/chat", response_model=AssistantResponse)
+@router.post("/chat", response_model=AssistantResponse, dependencies=[Depends(get_current_user)])
 async def assistant_chat(req: AssistantRequest):
     message = req.message.strip()
     if not message:

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FraDec — URL Safety Checker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Automatically checks every website you visit for phishing and scam indicators.",
   "host_permissions": ["<all_urls>"],
   "background": {
@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"],
+      "js": ["links.js", "content.js"],
       "run_at": "document_idle"
     }
   ],

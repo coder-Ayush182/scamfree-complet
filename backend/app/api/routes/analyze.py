@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.database import get_db
-from app.core.security import get_optional_user
+from app.core.security import get_scan_user
 from app.models.user import User
 from app.ml.utils.url_features import InvalidURL
 from app.schemas.schemas import (
@@ -34,7 +34,7 @@ def _read_image(file: UploadFile) -> bytes:
 def analyze_message(
     req: MessageAnalyzeRequest,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     if not req.text or not req.text.strip():
         raise HTTPException(status_code=400, detail="Message text cannot be empty")
@@ -45,7 +45,7 @@ def analyze_message(
 def analyze_url(
     req: URLAnalyzeRequest,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     url = req.url.strip()
     if not url:
@@ -60,7 +60,7 @@ def analyze_url(
 def analyze_email(
     req: EmailAnalyzeRequest,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     if not req.sender.strip() or not req.body.strip():
         raise HTTPException(status_code=400, detail="Email sender and body are required")
@@ -73,7 +73,7 @@ def analyze_email(
 def analyze_screenshot(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     ocr_text = extract_text_from_image(_read_image(file))
     if not ocr_text:
@@ -89,7 +89,7 @@ def analyze_screenshot(
 def analyze_qr(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     decoded = decode_qr_code(_read_image(file))
     if not decoded:
@@ -107,7 +107,7 @@ def analyze_qr(
 def analyze_upi(
     req: UPIAnalyzeRequest,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_scan_user),
 ):
     upi_id = (req.upi_id or "").strip()
     request_text = (req.request_text or "").strip()

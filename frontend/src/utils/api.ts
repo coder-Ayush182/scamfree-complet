@@ -7,43 +7,31 @@ const api = axios.create({
 })
 
 export interface AuthUser {
+  picture?: string | null
   id: number
   email: string
   full_name: string | null
   created_at: string
 }
 
-interface AuthToken {
-  access_token: string
-  token_type: string
-  user: AuthUser
-}
+// Only an invalidation signal crosses tabs. Each tab rechecks its own cookie.
+export const sessionChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fradec-session') : null
 
-// Attach JWT token to every request
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('sf_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+api.defaults.headers.common['X-FraDec-Request'] = '1'
+api.interceptors.request.use(config => {
+  const account = useAuthStore.getState().user
+  if (account) config.headers.set('X-FraDec-Account', String(account.id))
   return config
 })
-
-// Handle 401 globally
-api.interceptors.response.use(
-  (res) => res,
-  (err: unknown) => {
-    const token = localStorage.getItem('sf_token')
-    if (
-      axios.isAxiosError<unknown>(err) &&
-      err.response?.status === 401 &&
-      token &&
-      err.config?.url !== '/auth/token' &&
-      err.config?.headers?.Authorization === `Bearer ${token}`
-    ) {
-      useAuthStore.getState().clearAuth()
-      window.location.href = '/login'
-    }
-    return Promise.reject(err)
+api.interceptors.response.use(res => res, error => {
+  const user = useAuthStore.getState().user
+  if (error.response?.status === 401 && user &&
+      error.config?.headers?.get?.('X-FraDec-Account') === String(user.id) &&
+      !['/auth/token', '/auth/google'].includes(error.config?.url)) {
+    useAuthStore.getState().clearAuth()
   }
-)
+  return Promise.reject(error)
+})
 
 export default api
 
@@ -161,12 +149,14 @@ export const chatWithAssistant = (message: string) =>
   api.post<{ reply: string }>('/assistant/chat', { message }, { timeout: 120000 })
     .then(r => r.data.reply)
 
-export const login = (email: string, password: string) => {
-  const fd = new FormData()
-  fd.append('username', email)
-  fd.append('password', password)
-  return api.post<AuthToken>('/auth/token', fd).then(r => r.data)
+export async function logout() {
+  await api.post('/auth/logout')
+  useAuthStore.getState().clearAuth()
+  sessionChannel?.postMessage('changed')
+  window.location.replace('/login')
 }
 
-export const register = (email: string, password: string, full_name?: string) =>
-  api.post<AuthToken>('/auth/register', { email, password, full_name }).then(r => r.data)
+export async function startGoogle(remember: boolean, password?: string) {
+  const { data } = await api.post<{ url: string }>('/auth/google', { remember, link: password !== undefined, password })
+  window.location.assign(data.url)
+}

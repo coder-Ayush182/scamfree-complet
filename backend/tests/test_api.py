@@ -39,7 +39,14 @@ class ApiTests(unittest.TestCase):
         self.enterContext(patch("main.engine", engine))
         self.enterContext(patch("app.ml.model_manager.model_manager.load_all"))
         self.enterContext(patch.object(settings, "ASSISTANT_PROVIDER", "ollama"))
-        self.client = self.enterContext(TestClient(app))
+        self.engine = engine
+        self.enterContext(patch.object(settings, "SMTP_HOST", "smtp.example.com"))
+        self.enterContext(patch.object(settings, "SMTP_FROM", "test@example.com"))
+        self.mail = self.enterContext(patch("app.api.routes.auth.send_link", new_callable=AsyncMock))
+        from app.api.routes.auth import limiter
+        limiter.storage.reset()
+        self.client = self.enterContext(TestClient(app, base_url="https://testserver",
+            headers={"Origin": settings.APP_ORIGIN, "X-FraDec-Request": "1"}))
 
     def request(self, method, path, expected, **kwargs):
         response = self.client.request(method, path, **kwargs)
@@ -72,21 +79,22 @@ class ApiTests(unittest.TestCase):
 
     def test_auth_and_image_scan_history(self):
         credentials = {"email": "test@example.com", "password": "test-password"}
-        auth = self.request("POST", "/api/auth/register", 201, json=credentials)
-        self.request("POST", "/api/auth/register", 400, json=credentials)
-        self.request("POST", "/api/auth/register", 422, json={
-            "email": "another@example.com", "password": "test\x00password",
-        })
-        self.request("POST", "/api/auth/token", 401, data={
-            "username": credentials["email"], "password": "test\x00password",
-        })
-        self.request("POST", "/api/auth/token", 401, data={
-            "username": credentials["email"], "password": "wrong",
-        })
-        self.request("POST", "/api/auth/token", 200, data={
-            "username": credentials["email"], "password": credentials["password"],
-        })
-        headers = {"Authorization": f"Bearer {auth['access_token']}"}
+        signup = dict(credentials, full_name="Test", confirm_password=credentials["password"])
+        self.request("POST", "/api/auth/register", 200, json=signup)
+        token = self.mail.call_args.args[2]
+        self.request("GET", "/api/dashboard/stats", 401)
+        self.request("POST", "/api/auth/token", 401, json=credentials)
+        verified = self.request("POST", "/api/auth/verify", 200, json={"token": token})
+        self.assertEqual(verified["email"], credentials["email"])
+        self.assertEqual(self.request("GET", "/api/auth/me", 200), verified)
+        self.request("GET", "/api/dashboard/stats", 200)
+        self.request("POST", "/api/auth/logout", 200)
+        self.request("POST", "/api/auth/verify", 400, json={"token": token})
+        self.request("GET", "/api/dashboard/stats", 401)
+        self.request("POST", "/api/auth/register", 422, json=dict(signup, password="test\x00password"))
+        self.request("POST", "/api/auth/token", 401, json=dict(credentials, password="wrong"))
+        self.request("POST", "/api/auth/token", 200, json=credentials)
+        headers = {}
         self.request("GET", "/api/auth/me", 200, headers=headers)
         self.request(
             "POST", "/api/analyze/screenshot", 422,
@@ -156,7 +164,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(routine["risk_label"], "safe")
         self.assertEqual(routine["flags"], [])
 
+    def sign_in_for_chat(self):
+        self.request("POST", "/api/auth/register", 200, json={
+            "full_name": "Test", "email": "chat@example.com",
+            "password": "example-password", "confirm_password": "example-password",
+        })
+        self.request("POST", "/api/auth/verify", 200, json={"token": self.mail.call_args.args[2]})
+
     def test_assistant_response_and_unavailable_service(self):
+        self.sign_in_for_chat()
         with patch("app.api.routes.assistant.client.chat", new=AsyncMock(
             return_value={"message": {"content": "Expected reply"}},
         )):
@@ -169,6 +185,7 @@ class ApiTests(unittest.TestCase):
             self.assertIn("Start Ollama", error["detail"])
 
     def test_assistant_distinguishes_missing_model_timeout_and_empty_reply(self):
+        self.sign_in_for_chat()
         for failure, status, hint in [
             (ollama.ResponseError("Missing model", 404), 502, "ollama pull"),
             (httpx.ReadTimeout("Timeout"), 504, "too long"),
@@ -185,6 +202,7 @@ class ApiTests(unittest.TestCase):
             self.assertIn("empty reply", error["detail"])
 
     def test_gemini_assistant_provider(self):
+        self.sign_in_for_chat()
         original_client = httpx.AsyncClient
 
         def generate(request):

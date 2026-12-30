@@ -21,16 +21,16 @@ const month = (value: string) => {
 }
 
 export default function DashboardPage() {
-  const token = useAuthStore(state => state.token)
+  const user = useAuthStore(state => state.user)
   const [data, setData] = useState<Data>(emptyData)
-  const [fetching, setFetching] = useState(!!token)
+  const [fetching, setFetching] = useState(!!user)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [expanded, setExpanded] = useState<number | null>(null)
   const local = useScanStore(state => state.history)
   const reduced = useReducedMotion()
   useEffect(() => {
-    if (!token) { setData(emptyData); setFetching(false); setError(''); return }
+    if (!user) { setData(emptyData); setFetching(false); setError(''); return }
     let active = true
     let pending = false
     async function refresh(initial = false) {
@@ -50,9 +50,9 @@ export default function DashboardPage() {
     void refresh(true)
     const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 30000)
     return () => { active = false; window.clearInterval(timer) }
-  }, [token, revision])
+  }, [user, revision])
 
-  const { stats, trend, recent } = token ? data : emptyData
+  const { stats, trend, recent } = user ? data : emptyData
   const kpis = [
     { label: 'Total scans', icon: ScanLine, value: stats?.total_scans, theme: 'cyan', detail: 'Across all scan types' },
     { label: 'Threats flagged', icon: ShieldAlert, value: stats?.scam_count, theme: 'amber', detail: 'Medium risk and above' },
@@ -61,7 +61,7 @@ export default function DashboardPage() {
   ]
   const breakdown = Object.entries(stats?.by_type ?? {}).map(([key, count]) => ({ name: typeLabel(key), count }))
     .sort((a, b) => b.count - a.count)
-  const empty = fetching ? 'Loading scan activity…' : token ? 'Your scans will appear here.' : 'Sign in to see your scan activity.'
+  const empty = fetching ? 'Loading scan activity…' : user ? 'Your scans will appear here.' : 'Sign in to see your scan activity.'
 
   return <div className="dashboard">
     <section className="overview-hero">
@@ -70,7 +70,7 @@ export default function DashboardPage() {
         <h1>Defense <span>Overview</span></h1>
         <p>Check suspicious messages, links, and payments. Follow your scan activity from one workspace.</p>
         <div className="hero-actions"><Link to="/message" className="primary-button"><ScanLine size={17} /> New scan <ArrowRight size={16} /></Link>
-          <Link to={token ? '/assistant' : '/login'} className="secondary-button">{token ? 'Ask AI Assistant' : 'Sign in'} <ArrowRight size={15} /></Link></div>
+          <Link to={user ? '/assistant' : '/login'} className="secondary-button">{user ? 'Ask AI Assistant' : 'Sign in'} <ArrowRight size={15} /></Link></div>
       </div>
       <div className="hero-art" aria-hidden="true">
         <div className="radar-grid" /><div className="radar-ring radar-ring-outer" /><div className="radar-ring radar-ring-middle" /><div className="radar-ring radar-ring-inner" /><div className="radar-cross" />
@@ -80,7 +80,7 @@ export default function DashboardPage() {
     </section>
     {error && <div className="form-error dashboard-error" role="alert"><CircleAlert size={17} />{error}<button type="button" className="text-button" onClick={() => setRevision(previous => previous + 1)}>Retry</button></div>}
     <section aria-labelledby="kpi-title">
-      <div className="section-title"><h2 id="kpi-title">Security summary</h2><span className="mono"><Activity size={14} /> {token ? 'ACCOUNT ACTIVITY' : 'GUEST VIEW'}</span></div>
+      <div className="section-title"><h2 id="kpi-title">Security summary</h2><span className="mono"><Activity size={14} /> {user ? 'ACCOUNT ACTIVITY' : 'GUEST VIEW'}</span></div>
       <div className="kpi-grid">
         {kpis.map(({ label, icon: Icon, value, theme, detail, suffix }, index) => <motion.article key={label} className={'surface kpi ' + theme}
           initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: reduced ? 0 : index * 0.05 }}>
@@ -116,7 +116,7 @@ export default function DashboardPage() {
     </div>
     <section className="surface recent-section">
       <div className="card-heading"><span className="small-icon"><Clock3 size={17} /></span><div><h2>Recent scans</h2><p>Expand a scan to view its details.</p></div></div>
-      {!recent.length ? <div className="recent-empty"><Radar size={22} />{fetching ? 'Loading recent scans…' : token ? 'No scans in your history yet.' : 'Sign in to see your saved scans.'}</div> :
+      {!recent.length ? <div className="recent-empty"><Radar size={22} />{fetching ? 'Loading recent scans…' : user ? 'No scans in your history yet.' : 'Sign in to see your saved scans.'}</div> :
         <div className="recent-list"><AnimatePresence initial={false}>
           {recent.map(scan => {
             const open = expanded === scan.id

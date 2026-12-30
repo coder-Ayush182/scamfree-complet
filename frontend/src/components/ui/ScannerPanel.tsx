@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, ArrowRight, Check, ChevronRight, Fingerprint, Radar, ScanLine, ShieldCheck, Sparkles } from 'lucide-react'
 import { getApiErrorMessage, type AnalysisResult } from '@/utils/api'
-import { useScanStore } from '@/store/useStore'
+import { useAuthStore, useScanStore } from '@/store/useStore'
 import { ResultCard, SectionHeader } from './ResultCard'
 import { spring } from './motion'
 
@@ -42,7 +42,9 @@ export function ScannerPanel({ icon, title, description, examples, submitLabel, 
     setStage(0)
     setLoading(true)
     try {
+      const owner = useAuthStore.getState().user?.id
       const response = await scan()
+      if (owner !== useAuthStore.getState().user?.id) return
       setResult(response)
       addResult(response)
     } catch (failure) {

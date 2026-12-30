@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { ImagePlus, X } from 'lucide-react'
+import { Camera, ImagePlus, X } from 'lucide-react'
 import type { AnalysisResult } from '@/utils/api'
 import { InputError, ScannerPanel } from './ScannerPanel'
 
@@ -44,12 +44,22 @@ function ImageInput({ file, preview, error, disabled, setFile, onError }: {
   file: File | null; preview: string; error: string; disabled: boolean
   setFile: (file: File | null) => void; onError: (error: string) => void
 }) {
+  const camera = useRef<HTMLInputElement>(null)
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     accept: formats, maxSize: 10 * 1024 * 1024, multiple: false, noClick: true, noKeyboard: true, disabled,
     onDropAccepted: ([next]) => setFile(next),
     onDropRejected: ([rejection]) => onError(rejection?.errors.some(item => item.code === 'file-too-large') ? 'Choose an image up to 10 MB.' : 'Choose one PNG, JPG, or WebP image.'),
   })
   return <div>
+    <input ref={camera} hidden type="file" capture="environment" accept="image/jpeg,image/png,image/webp"
+      disabled={disabled} aria-label="Camera image" onChange={event => {
+        const image = event.target.files?.[0]
+        event.target.value = ''
+        if (!image) return
+        if (!(image.type in formats)) return onError('Choose a PNG, JPG or WebP photo.')
+        if (image.size > 10 * 1024 * 1024) return onError('Choose an image up to 10 MB.')
+        setFile(image)
+      }} />
     <div {...getRootProps({ className: 'drop-zone' + (isDragActive ? ' drag-active' : '') })}>
       <input {...getInputProps({ 'aria-label': 'Choose scan image' })} />
       {file ? <>
@@ -58,7 +68,11 @@ function ImageInput({ file, preview, error, disabled, setFile, onError }: {
         <button className="text-button" type="button" onClick={open}>Choose a different image</button>
       </> : <>
         <span className="drop-icon"><ImagePlus size={26} /></span><strong>{isDragActive ? 'Drop image to attach' : 'Drop an image here'}</strong>
-        <p>PNG, JPG or WebP · Maximum 10 MB</p><button className="secondary-button" type="button" onClick={open}>Choose file</button>
+        <p>PNG, JPG or WebP · Maximum 10 MB</p>
+        <div className="drop-actions">
+          <button className="secondary-button" type="button" onClick={open}>Choose file</button>
+          <button className="primary-button camera-action" type="button" onClick={() => camera.current?.click()}><Camera size={17}/>Take photo</button>
+        </div>
       </>}
     </div>
     {error && <p role="alert" className="form-error">{error}</p>}

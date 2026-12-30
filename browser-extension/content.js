@@ -51,7 +51,7 @@ function showBanner(url, { risk_score, flags }) {
   `
 
   banner.querySelector('[data-flag]').textContent = topFlag
-  banner.querySelector('a').href = `http://127.0.0.1:5173/url?url=${encodeURIComponent(url)}`
+  banner.querySelector('a').href = FraDecLinks.openTarget(url)
   banner.querySelector('button').addEventListener('click', () => banner.remove())
   document.body.prepend(banner)
 }

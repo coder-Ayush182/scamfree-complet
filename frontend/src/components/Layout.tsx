@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Bot, ChevronLeft, CreditCard, Fingerprint, Image, LayoutDashboard, Link2, LogOut, Mail, Menu, MessageSquare, Phone, QrCode, ShieldCheck, X } from 'lucide-react'
-import { useAuthStore, useScanStore } from '@/store/useStore'
+import { ArrowUpRight, Bot, ChevronDown, ChevronLeft, CreditCard, Fingerprint, Image, LayoutDashboard, Link2, LogOut, Mail, Menu, MessageSquare, Phone, QrCode, ShieldCheck, X } from 'lucide-react'
+import MobileNav from './MobileNav'
+import { logout } from '@/utils/api'
+import toast from 'react-hot-toast'
+import { useAuthStore } from '@/store/useStore'
 import { spring } from '@/components/ui/motion'
 
 export const scanners = [
@@ -22,17 +25,68 @@ export function Helpline() {
   return <div className="helpline"><span><Phone size={14} /> NATIONAL CYBERCRIME HELPLINE</span><a href="tel:1930">1930</a><a href="https://cybercrime.gov.in" target="_blank" rel="noreferrer">cybercrime.gov.in <ArrowUpRight size={12} /></a></div>
 }
 
+function ProfileMenu() {
+  const user = useAuthStore(state => state.user)
+  const [failedPhoto, setFailedPhoto] = useState<string>()
+  const control = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const location = useLocation()
+  useEffect(() => { setOpen(false) }, [location.key])
+  useEffect(() => {
+    if (!open) return
+    function outside(event: Event) {
+      if (!control.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        control.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  if (!user) return null
+  const name = user.full_name?.trim() || user.email.split('@')[0]
+  const initials = name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
+  const picture = user.picture
+  const avatar = picture && failedPhoto !== picture
+    ? <img className="profile-initials object-cover" alt="" src={picture} referrerPolicy="no-referrer"
+        onError={() => setFailedPhoto(picture)} />
+    : <span className="profile-initials">{initials}</span>
+  return <div ref={control} className="profile-control">
+    <button type="button" className="profile-trigger" aria-label={'Profile for ' + name}
+      aria-controls="profile-panel" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {avatar}
+      <strong>{name}</strong><ChevronDown size={15} />
+    </button>
+    <div id="profile-panel" hidden={!open} className="profile-panel">
+      <div className="profile-summary">{avatar}
+        <div><strong>{name}</strong><p>{user.email}</p></div>
+      </div>
+      <Link to="/account" onClick={() => setOpen(false)}><Fingerprint size={18}/>Manage account</Link>
+      <button type="button" onClick={() => void logout().catch(() => toast.error('Sign out failed. Please retry.'))}><LogOut size={17}/>Sign out</button>
+    </div>
+  </div>
+}
+
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false)
   const [menu, setMenu] = useState(false)
   const [health, setHealth] = useState<'checking' | 'online' | 'offline'>('checking')
-  const { user, clearAuth } = useAuthStore()
+  const { user } = useAuthStore()
   const location = useLocation()
   const outlet = useOutlet()
   const mobileButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const scroll = useRef<HTMLElement>(null)
-  const current = [...scanners, { to: '/assistant', label: 'AI Assistant' }].find(item => item.to === location.pathname)
+  const current = [...scanners, { to: '/account', label: 'Account' }, { to: '/assistant', label: 'AI Assistant' }].find(item => item.to === location.pathname)
   const status = { checking: 'Connecting', online: 'FraDec API Online', offline: 'API Unavailable' }[health]
 
   useEffect(() => {
@@ -61,6 +115,8 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', escape)
   }, [menu])
 
+  useEffect(() => { setMenu(false) }, [location.pathname])
+
   function navItem(to: string, label: string, Icon: typeof ShieldCheck) {
     return <NavLink key={to} to={to} end={to === '/'} aria-label={label} title={collapsed ? label : undefined} className="side-link" onClick={() => setMenu(false)}>
       {({ isActive }) => <>{isActive && <motion.span layoutId="activeNav" className="active-nav" transition={spring} />}<Icon size={18} /><span>{label}</span></>}
@@ -84,8 +140,8 @@ export default function Layout() {
       <div className="side-footer"><Helpline />
         <div className="side-user">
           <span className="avatar"><Fingerprint size={19} /></span>
-          <div><strong>{user?.full_name || user?.email || 'Guest session'}</strong><small>{user ? 'Signed in' : 'Sign in to save activity'}</small></div>
-          {user ? <button className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => { clearAuth(); useScanStore.getState().clearHistory() }}><LogOut size={16} /></button>
+          <div><strong>{user?.full_name || user?.email || 'Guest session'}</strong><small>{user ? <Link to="/account">Manage account</Link> : 'Sign in to save activity'}</small></div>
+          {user ? <button className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => { void logout().catch(() => toast.error('Sign out failed. Please retry.')) }}><LogOut size={16} /></button>
             : <Link to="/login" className="icon-button" aria-label="Sign in" title="Sign in"><ArrowUpRight size={17} /></Link>}
         </div>
       </div>
@@ -95,13 +151,15 @@ export default function Layout() {
         <button ref={mobileButton} className="icon-button mobile-menu" type="button" aria-controls="app-navigation" aria-expanded={menu} aria-label="Open navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><span>/</span><strong>{current?.label ?? 'Dashboard'}</strong></div>
         <div className={'engine-status ' + health} title="Status from the FraDec API health endpoint" role="status"><i />{status}</div>
+        <ProfileMenu />
       </header>
       <main ref={scroll} id="main-content" tabIndex={-1} className="workspace-scroll">
         <div className="cyber-grid" aria-hidden="true" />
         <AnimatePresence mode="wait" initial={false} onExitComplete={() => scroll.current?.scrollTo(0, 0)}>
-          <motion.div className="page-wrap" key={location.pathname} initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={spring}>{outlet}</motion.div>
+          <motion.div className="page-wrap" data-route={location.pathname} key={location.pathname} initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5, pointerEvents: 'none' }} transition={spring}>{outlet}</motion.div>
         </AnimatePresence>
       </main>
+      <MobileNav tools={scanners} />
     </div>
   </div>
 }

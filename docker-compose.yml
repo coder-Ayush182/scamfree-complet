@@ -4,10 +4,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-fradec}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -23,10 +23,11 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    env_file: ./backend/.env
     environment:
-      DATABASE_URL: postgresql://postgres:password@db:5432/${POSTGRES_DB:-fradec}
-      SECRET_KEY: change-this-in-production-min-32-chars-long
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fradec}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost}
       ALLOWED_ORIGINS: '["http://localhost:5173","http://localhost"]'
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}

@@ -6,10 +6,16 @@ from app.models.scan import InputType, RiskLabel
 
 # ─── Auth ────────────────────────────────────────────────────────────────────
 
-class UserCreate(BaseModel):
-    email: EmailStr
+class NewPassword(BaseModel):
     password: str
-    full_name: Optional[str] = None
+    confirm_password: str
+
+    @field_validator("confirm_password")
+    @classmethod
+    def confirm(cls, value, info):
+        if value != info.data.get("password"):
+            raise ValueError("Passwords must match")
+        return value
 
     @field_validator("password")
     @classmethod
@@ -23,19 +29,19 @@ class UserCreate(BaseModel):
         return v
 
 
+class UserCreate(NewPassword):
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=100, pattern=r"\S")
+
+
 class UserOut(BaseModel):
+    picture: Optional[str] = None
     id: int
     email: str
     full_name: Optional[str]
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserOut
 
 
 # ─── Analysis requests ───────────────────────────────────────────────────────

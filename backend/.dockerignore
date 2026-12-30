@@ -1,3 +1,11 @@
 .env
 .env.*
 !.env.example
+*.db
+*.db-*
+*.sqlite*
+**/__pycache__
+.venv
+tests
+*.log
+*.pem

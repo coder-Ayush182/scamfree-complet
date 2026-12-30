@@ -19,18 +19,18 @@ function appendFlags(list, symbol, flags, limit) {
 async function init() {
   const body = document.getElementById('body')
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  const url = tab?.url ?? ''
+  const url = FraDecLinks.scanTarget(tab?.url) ?? ''
   const supported = /^https?:\/\//i.test(url)
   body.innerHTML = '<div class="url-box"></div><div class="result"></div><button type="button" class="open-btn">Open FraDec</button>'
   body.querySelector('.url-box').textContent = url.length > 90 ? `${url.slice(0, 90)}…` : url
   body.querySelector('button').addEventListener('click', () => {
-    const appURL = supported ? `http://127.0.0.1:5173/url?url=${encodeURIComponent(url)}` : 'http://127.0.0.1:5173'
+    const appURL = FraDecLinks.openTarget(url)
     chrome.tabs.create({ url: appURL })
   })
 
   const panel = body.querySelector('.result')
   panel.classList.add('loading')
-  panel.textContent = supported ? 'Checking this page…' : 'Open a website to check its URL.'
+  panel.textContent = supported ? 'Checking this page…' : 'This page is excluded from automatic scanning.'
   if (!supported) return
 
   const result = await chrome.runtime.sendMessage({ type: 'GET_RESULT', tabId: tab.id }).catch(() => null)

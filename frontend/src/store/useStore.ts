@@ -1,17 +1,10 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import type { AnalysisResult } from '@/utils/api'
-
-interface User {
-  id: number
-  email: string
-  full_name?: string | null
-}
+import type { AnalysisResult, AuthUser } from '@/utils/api'
 
 interface AuthState {
-  user: User | null
-  token: string | null
-  setAuth: (user: User, token: string) => void
+  user: AuthUser | null
+  ready: boolean
+  setAuth: (user: AuthUser | null) => void
   clearAuth: () => void
 }
 
@@ -21,30 +14,24 @@ interface ScanState {
   clearHistory: () => void
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      setAuth: (user, token) => {
-        localStorage.setItem('sf_token', token)
-        set({ user, token })
-      },
-      clearAuth: () => {
-        localStorage.removeItem('sf_token')
-        set({ user: null, token: null })
-      },
-    }),
-    {
-      name: 'sf-auth',
-      onRehydrateStorage: () => (state) => {
-        if (state?.token && state.token !== localStorage.getItem('sf_token')) {
-          state.clearAuth()
-        }
-      },
-    }
-  )
-)
+try {
+  localStorage.removeItem('sf_token')
+  localStorage.removeItem('sf-auth')
+} catch {
+  // Browsers may disable web storage. Authentication uses an HttpOnly cookie.
+}
+
+export const useAuthStore = create<AuthState>()(set => ({
+  user: null, ready: false,
+  setAuth: user => {
+    if (useAuthStore.getState().user?.id !== user?.id) useScanStore.getState().clearHistory()
+    set({ user, ready: true })
+  },
+  clearAuth: () => {
+    useScanStore.getState().clearHistory()
+    set({ user: null, ready: true })
+  }
+}))
 
 export const useScanStore = create<ScanState>()((set) => ({
   history: [],
